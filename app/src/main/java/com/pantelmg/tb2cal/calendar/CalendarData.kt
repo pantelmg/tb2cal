@@ -128,9 +128,10 @@ object CalendarData {
         }
 
         // Completed TimeBlocks
-        if (timeBlocks) history.filter { it.startWallMs in fromMs until toMs }.forEach { h ->
+        // (On its start day, or on the day picked for one that crossed midnight.)
+        if (timeBlocks) history.filter { it.placedMs in fromMs until toMs }.forEach { h ->
             add(
-                Instant.ofEpochMilli(h.startWallMs).atZone(zone).toLocalDate(),
+                Instant.ofEpochMilli(h.placedMs).atZone(zone).toLocalDate(),
                 DayItem("${Fmt.duration(h.activeMs)} ${h.name}", GoogleColors.byKey(h.colorKey)?.argb?.toInt() ?: DEFAULT_COLOR,
                     h.startWallMs, h.startWallMs + h.activeMs, allDay = false, isTimeBlock = true, blockName = h.name,
                     activeMs = h.activeMs)

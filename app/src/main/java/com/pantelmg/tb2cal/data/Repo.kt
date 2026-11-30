@@ -187,13 +187,14 @@ object Repo {
      * now-idle session. A crash can't leave the session "running" with the completion already
      * saved (which would complete it a second time). The same session is never added twice.
      */
-    fun commitCompletion(c: CompletedBlock, h: HistoryEntry, idle: Session): Boolean {
+    fun commitCompletion(c: CompletedBlock, h: HistoryEntry?, idle: Session): Boolean {
         val added: Boolean
         synchronized(lock) {
             added = pending.value.none { it.sameSession(c) }
             val newPending = if (added) pending.value + c else pending.value
             val cutoff = System.currentTimeMillis() - 400L * 24 * 3_600_000
-            val newHistory = if (history.value.any { it.startWallMs == h.startWallMs && it.name == h.name }) history.value
+            // (No entry yet for one that crossed midnight: It's added once its day is picked.)
+            val newHistory = if (h == null || history.value.any { it.startWallMs == h.startWallMs && it.name == h.name }) history.value
             else (history.value + h).filter { it.startWallMs >= cutoff }
             sp.edit()
                 .putString("pending", toArray(newPending) { it.toJson() })
@@ -208,6 +209,30 @@ object Repo {
     }
 
     fun findPending(id: String): CompletedBlock? = pending.value.firstOrNull { it.id == id }
+
+    /**
+     * A TimeBlock that crossed midnight goes on [day] (its start or end day): It joins the records (Calendar,
+     * Statistics, Goals) there, and can then be added to the phone's calendar (with its real times). Once only.
+     */
+    fun chooseDay(id: String, day: Long): Boolean {
+        synchronized(lock) {
+            val c = pending.value.firstOrNull { it.id == id } ?: return false
+            if (!c.needsDay || (day != c.startDay && day != c.endDay)) return false
+            val list = pending.value.map { if (it.id == id) it.copy(chosenDay = day) else it }
+            val cutoff = System.currentTimeMillis() - 400L * 24 * 3_600_000
+            val h = HistoryEntry(c.name, c.colorKey, c.startWallMs, c.activeMs, day)
+            val newHistory = if (history.value.any { it.startWallMs == h.startWallMs && it.name == h.name }) history.value
+            else (history.value + h).filter { it.startWallMs >= cutoff }
+            sp.edit()
+                .putString("pending", toArray(list) { it.toJson() })
+                .putString("history", toArray(newHistory) { it.toJson() })
+                .commit()
+            pending.value = list
+            history.value = newHistory
+        }
+        changed()
+        return true
+    }
 
     /** Changes one pending item based on its latest saved state (never a stale copy). */
     fun updatePending(id: String, f: (CompletedBlock) -> CompletedBlock) {
@@ -241,7 +266,7 @@ object Repo {
     fun removeHistory(nameKey: String, fromMs: Long, toMs: Long) {
         synchronized(lock) {
             val list = history.value.filterNot {
-                it.name.trim().lowercase() == nameKey && it.startWallMs >= fromMs && it.startWallMs < toMs
+                it.name.trim().lowercase() == nameKey && it.placedMs >= fromMs && it.placedMs < toMs
             }
             history.value = list
             writeList("history", list) { it.toJson() }

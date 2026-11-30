@@ -31,6 +31,12 @@ access; **Settings → Tutorial** (at the top) opens it any time.
   Settings. While the sound plays, other apps' music and videos pause, and they resume after it.
 - **Completion screen:** After a timer ends, it shows when you tap its notification, or first thing whenever you open
   the app (icon, widget, a calendar day… which then opens after it), until you tap DONE, which also stops the alert.
+- **Across midnight:** A TimeBlock that ran past midnight (whatever the split) asks on its completion screen which
+  day to register it on: Its start day or its end day, each with its time on that day (pauses excluded); The one
+  with more time is highlighted, but you must pick. Until then it's held back (not in the Calendar, Statistics,
+  Goals or the phone's calendar), the completion screen opens first whenever the app opens, and DONE and Back wait.
+  It then counts on the picked day (from that day's first hour, if it's the end day). The phone's calendar event
+  always keeps its real times. Over two midnights, only the start and end days are offered.
   Stopwatch: It shows right after Complete (app, notification or widget).
 - **Live time** in the app and the notification, updated exactly when each second changes.
 - **Secondary color** (Settings → Appearance): The phone's colors (default), or Purple, Blue, Teal, Green, Yellow,

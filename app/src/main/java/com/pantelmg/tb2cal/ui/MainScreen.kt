@@ -291,7 +291,8 @@ fun MainScreen(
                     Text("TimeBlock completed!", fontWeight = FontWeight.SemiBold)
                     Text(
                         unregistered.joinToString(", ") { it.label } +
-                            if (settings.autoRegister) " — Couldn't be added automatically. Tap to retry."
+                            if (unregistered.any { it.needsDay }) " — It crossed midnight: Tap to pick its day."
+                            else if (settings.autoRegister) " — Couldn't be added automatically. Tap to retry."
                             else " — Tap to transfer to calendar.",
                         style = MaterialTheme.typography.bodyMedium
                     )

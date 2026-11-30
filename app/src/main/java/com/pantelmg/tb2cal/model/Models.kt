@@ -88,8 +88,35 @@ data class Session(
     val runningSinceElapsed: Long = 0,
     val runningSinceWall: Long = 0,
     val bootCount: Int = -1,
+    /**
+     * Crossing midnight: Active time at the first midnight after the start, and at the latest midnight passed (-1:
+     * none yet), noted at each pause/resume/completion up to [checkedWall]. They split its time between the start
+     * day and the end day.
+     */
+    val accFirstMid: Long = -1,
+    val accLastMid: Long = -1,
+    val checkedWall: Long = 0,
 ) {
     val active: Boolean get() = status != Status.IDLE
+
+    /**
+     * Notes the active time at every midnight between the last note and [nowWall] (the state hasn't changed in
+     * between: Running adds the time since it resumed, paused adds nothing).
+     */
+    fun noteMidnights(nowWall: Long): Session {
+        if (!active) return this
+        val firstMid = Plan.dayStartMs(Plan.dayOf(startWallMs) + 1)
+        var mid = Plan.dayStartMs(Plan.dayOf(if (checkedWall > 0) checkedWall else startWallMs) + 1)
+        var first = accFirstMid
+        var last = accLastMid
+        while (mid <= nowWall) {
+            val acc = accumulatedMs + if (status == Status.RUNNING) (mid - runningSinceWall).coerceAtLeast(0) else 0
+            if (mid == firstMid || first < 0) first = acc
+            last = acc
+            mid = Plan.dayStartMs(Plan.dayOf(mid) + 1)
+        }
+        return copy(accFirstMid = first, accLastMid = last, checkedWall = maxOf(nowWall, checkedWall))
+    }
 
     fun elapsedMs(nowElapsed: Long = SystemClock.elapsedRealtime()): Long =
         if (status == Status.RUNNING) accumulatedMs + (nowElapsed - runningSinceElapsed).coerceAtLeast(0)
@@ -103,6 +130,7 @@ data class Session(
         .put("color", colorKey ?: "").put("mode", mode.name).put("target", targetMs)
         .put("start", startWallMs).put("acc", accumulatedMs)
         .put("runE", runningSinceElapsed).put("runW", runningSinceWall).put("boot", bootCount)
+        .put("m1", accFirstMid).put("mL", accLastMid).put("chk", checkedWall)
 
     companion object {
         fun fromJson(o: JSONObject) = Session(
@@ -117,6 +145,9 @@ data class Session(
             runningSinceElapsed = o.optLong("runE"),
             runningSinceWall = o.optLong("runW"),
             bootCount = o.optInt("boot", -1),
+            accFirstMid = o.optLong("m1", -1L),
+            accLastMid = o.optLong("mL", -1L),
+            checkedWall = o.optLong("chk", 0L),
         )
     }
 }
@@ -134,9 +165,23 @@ data class CompletedBlock(
     /** Legacy: Set by older versions that also sent TimeBlocks online. Counts as registered. */
     val remoteId: String? = null,
     val link: String? = null,
+    /**
+     * It crossed midnight: Its start day and end day, with its active time on each (-1: It didn't). The user picks
+     * the day it's registered on ([chosenDay]); Until then it's held back (not in the records or the calendar).
+     */
+    val startDay: Long = -1,
+    val startPartMs: Long = 0,
+    val endDay: Long = -1,
+    val endPartMs: Long = 0,
+    val chosenDay: Long = -1,
 ) {
     val label: String get() = "${Fmt.duration(activeMs)} $name"
     val registered: Boolean get() = eventId != null || remoteId != null
+    val crossedMidnight: Boolean get() = startDay >= 0 && endDay > startDay
+    /** Waiting for the user to pick its day. */
+    val needsDay: Boolean get() = crossedMidnight && chosenDay < 0
+    /** The suggested day: The one with more of its time (the start day on a tie). */
+    val biggerDay: Long get() = if (endPartMs > startPartMs) endDay else startDay
 
     /** Same TimeBlock session (used to drop accidental double completions). */
     fun sameSession(o: CompletedBlock) = startWallMs == o.startWallMs && name == o.name
@@ -146,6 +191,7 @@ data class CompletedBlock(
         .put("start", startWallMs).put("end", endWallMs).put("active", activeMs)
         .put("event", eventId ?: -1L).put("cal", calendarName ?: "")
         .put("remote", remoteId ?: "").put("link", link ?: "")
+        .put("d1", startDay).put("p1", startPartMs).put("d2", endDay).put("p2", endPartMs).put("day", chosenDay)
 
     companion object {
         fun fromJson(o: JSONObject) = CompletedBlock(
@@ -160,18 +206,36 @@ data class CompletedBlock(
             calendarName = o.optString("cal").ifEmpty { null },
             remoteId = o.optString("remote").ifEmpty { null },
             link = o.optString("link").ifEmpty { null },
+            startDay = o.optLong("d1", -1L),
+            startPartMs = o.optLong("p1", 0L),
+            endDay = o.optLong("d2", -1L),
+            endPartMs = o.optLong("p2", 0L),
+            chosenDay = o.optLong("day", -1L),
         )
     }
 }
 
-/** One completed TimeBlock, kept for statistics (independent of calendar registration). */
-data class HistoryEntry(val name: String, val colorKey: String?, val startWallMs: Long, val activeMs: Long) {
+/**
+ * One completed TimeBlock, kept for statistics (independent of calendar registration). [day]: The day picked for
+ * one that crossed midnight (null: Its start day).
+ */
+data class HistoryEntry(
+    val name: String, val colorKey: String?, val startWallMs: Long, val activeMs: Long, val day: Long? = null,
+) {
+    /**
+     * Where it counts (Calendar, Statistics, Goals, data management): Its start, or the start of the day picked for
+     * it (it then counts from that day's first hour).
+     */
+    val placedMs: Long get() = if (day == null) startWallMs else maxOf(startWallMs, Plan.dayStartMs(day))
+
     fun toJson(): JSONObject = JSONObject()
         .put("n", name).put("c", colorKey ?: "").put("s", startWallMs).put("a", activeMs)
+        .apply { if (day != null) put("d", day) }
 
     companion object {
         fun fromJson(o: JSONObject) = HistoryEntry(
-            o.getString("n"), o.optString("c").ifEmpty { null }, o.getLong("s"), o.getLong("a")
+            o.getString("n"), o.optString("c").ifEmpty { null }, o.getLong("s"), o.getLong("a"),
+            if (o.has("d")) o.getLong("d") else null
         )
     }
 }

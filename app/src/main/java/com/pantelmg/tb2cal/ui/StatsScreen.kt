@@ -165,8 +165,8 @@ internal fun statsBuckets(history: List<HistoryEntry>, p: StatsPeriod, start: Lo
     val out = List(n) { mutableMapOf<String, Long>() }
     val from = epochMs(start)
     val to = epochMs(end)
-    history.filter { it.startWallMs in from until to }.forEach { h ->
-        val t = java.time.Instant.ofEpochMilli(h.startWallMs).atZone(zone)
+    history.filter { it.placedMs in from until to }.forEach { h ->
+        val t = java.time.Instant.ofEpochMilli(h.placedMs).atZone(zone)
         val i = when (p) {
             StatsPeriod.DAILY -> t.hour
             StatsPeriod.YEARLY -> t.monthValue - 1
@@ -183,7 +183,7 @@ internal fun summarize(history: List<HistoryEntry>, start: LocalDate, end: Local
     val from = epochMs(start)
     val to = epochMs(end)
     return history
-        .filter { it.startWallMs in from until to }
+        .filter { it.placedMs in from until to }
         .groupBy { it.name.trim().lowercase() }
         .map { (key, list) ->
             val latest = list.maxBy { it.startWallMs }

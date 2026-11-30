@@ -26,6 +26,8 @@ object Registrar {
         lock.withLock {
             val c = Repo.findPending(id)
             if (c == null || c.registered) return@withLock Result.Done
+            // Crossed midnight: Not before its day is picked (completion screen).
+            if (c.needsDay) return@withLock Result.Failed("Pick its day first.")
             if (!CalendarWriter.hasPermission(ctx)) return@withLock Result.Failed("Calendar access is needed.")
             val cal = CalendarWriter.localCalendar(ctx)
                 ?: return@withLock Result.Failed("Couldn't create TB2Cal's calendar on this phone.")

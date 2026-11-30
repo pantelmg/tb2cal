@@ -90,6 +90,8 @@ class MainActivity : ComponentActivity() {
 
     /** A timer ended and its completion screen hasn't been closed with DONE yet. */
     private fun completionWaiting(): Boolean {
+        // A TimeBlock that crossed midnight and still needs its day: Always first, until it's picked.
+        if (Repo.pending.value.any { it.needsDay }) return true
         val id = Repo.settings.value.completionToShow
         if (id.isEmpty()) return false
         if (Repo.pending.value.any { it.id == id }) return true

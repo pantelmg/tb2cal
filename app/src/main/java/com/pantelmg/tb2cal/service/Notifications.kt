@@ -66,8 +66,9 @@ object Notifications {
 
     /** Second line of the completion notification, following auto-register's progress. */
     private fun completedText(id: String?): String {
-        if (!Repo.settings.value.autoRegister) return "Tap to transfer to calendar."
         val item = id?.let { Repo.findPending(it) }
+        if (item?.needsDay == true) return "It crossed midnight: Tap to pick its day."
+        if (!Repo.settings.value.autoRegister) return "Tap to transfer to calendar."
         return when {
             item == null || item.registered -> "Added to calendar. Tap to view."
             AutoRegister.stateOf(id) == AutoRegister.State.FAILED -> "Couldn't add it automatically. Tap to retry."

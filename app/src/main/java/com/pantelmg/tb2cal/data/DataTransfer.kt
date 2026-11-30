@@ -117,7 +117,7 @@ object DataTransfer {
         history: List<HistoryEntry>, items: List<PlanItem>, from: Long, to: Long, pick: Pick, openDay: Long = Plan.today(),
     ): DataBundle = DataBundle(
         from, to,
-        if (pick.timeBlocks) history.filter { Plan.dayOf(it.startWallMs) in from..to } else emptyList(),
+        if (pick.timeBlocks) history.filter { Plan.dayOf(it.placedMs) in from..to } else emptyList(),
         items.filter { (it.kind == ItemKind.TASK && pick.tasks) || (it.kind == ItemKind.EVENT && pick.events) }
             .mapNotNull { clip(it, from, to, openDay) },
     )
@@ -136,7 +136,7 @@ object DataTransfer {
             if (d < first) first = d
             if (d > last) last = d
         }
-        tb.forEach { see(Plan.dayOf(it.startWallMs)) }
+        tb.forEach { see(Plan.dayOf(it.placedMs)) }
         its.forEach { i ->
             val r = i.repeat
             val d = i.day
@@ -190,7 +190,7 @@ object DataTransfer {
     fun deleteRange(ctx: Context, from: Long, to: Long, pick: Pick) {
         val app = ctx.applicationContext
         if (pick.timeBlocks) {
-            val gone = Repo.history.value.filter { Plan.dayOf(it.startWallMs) in from..to }
+            val gone = Repo.history.value.filter { Plan.dayOf(it.placedMs) in from..to }
             if (gone.isNotEmpty()) {
                 Repo.removeHistoryEntries(gone)
                 io.launch { gone.forEach { h -> CalendarWriter.deleteFromLocal(app, "${Fmt.duration(h.activeMs)} ${h.name}", h.startWallMs) } }

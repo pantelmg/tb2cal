@@ -41,6 +41,7 @@ import com.pantelmg.tb2cal.calendar.CalendarWriter
 import com.pantelmg.tb2cal.calendar.Registrar
 import com.pantelmg.tb2cal.data.Repo
 import com.pantelmg.tb2cal.model.CompletedBlock
+import com.pantelmg.tb2cal.model.Fmt
 import com.pantelmg.tb2cal.service.AlertService
 import com.pantelmg.tb2cal.service.Notifications
 import kotlinx.coroutines.CompletableDeferred
@@ -71,7 +72,8 @@ fun CompletionScreen(onDone: () -> Unit) {
 
     fun transfer(targets: List<CompletedBlock>) {
         scope.launch {
-            val todo = targets.filter { !it.registered && busy[it.id] != true }
+            // (One that crossed midnight waits for its day.)
+            val todo = targets.filter { !it.registered && !it.needsDay && busy[it.id] != true }
             if (todo.isEmpty()) return@launch
             todo.forEach {
                 busy[it.id] = true
@@ -109,6 +111,11 @@ fun CompletionScreen(onDone: () -> Unit) {
 
     val df = DateFormat.getMediumDateFormat(ctx)
     val tf = DateFormat.getTimeFormat(ctx)
+    val dayFmt = java.time.format.DateTimeFormatter.ofPattern("EEE dd/MM/yy", java.util.Locale.ENGLISH)
+    fun dayText(d: Long) = java.time.LocalDate.ofEpochDay(d).format(dayFmt)
+    // A TimeBlock that crossed midnight needs its day: No leaving (Back or DONE) until it's picked.
+    val waitingDay = pending.any { it.needsDay }
+    androidx.activity.compose.BackHandler(enabled = waitingDay) {}
 
     Column(
         Modifier
@@ -134,14 +141,42 @@ fun CompletionScreen(onDone: () -> Unit) {
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        "${df.format(Date(c.startWallMs))} · ${tf.format(Date(c.startWallMs))} – ${tf.format(Date(c.endWallMs))} · ${c.mode.label}",
+                        if (c.crossedMidnight) {
+                            "${df.format(Date(c.startWallMs))} ${tf.format(Date(c.startWallMs))} – " +
+                                "${df.format(Date(c.endWallMs))} ${tf.format(Date(c.endWallMs))} · ${c.mode.label}"
+                        } else {
+                            "${df.format(Date(c.startWallMs))} · ${tf.format(Date(c.startWallMs))} – ${tf.format(Date(c.endWallMs))} · ${c.mode.label}"
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(Modifier.height(12.dp))
-                    if (c.registered) {
+                    if (c.needsDay) {
+                        // Crossed midnight: Pick its day (the one with more of its time is highlighted).
                         Text(
-                            "✓ Registered",
+                            "It crossed midnight: Pick the day to register it on.",
+                            style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            listOf(c.startDay to c.startPartMs, c.endDay to c.endPartMs).forEach { (d, ms) ->
+                                val pick = {
+                                    if (Repo.chooseDay(c.id, d)) Repo.findPending(c.id)?.let { transfer(listOf(it)) }
+                                    Unit
+                                }
+                                val content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text(dayText(d), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                                        Text(Fmt.duration(ms), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                                    }
+                                }
+                                if (d == c.biggerDay) Button(onClick = pick, modifier = Modifier.weight(1f), content = content)
+                                else androidx.compose.material3.OutlinedButton(onClick = pick, modifier = Modifier.weight(1f), content = content)
+                            }
+                        }
+                    } else if (c.registered) {
+                        Text(
+                            if (c.crossedMidnight) "✓ Registered on ${dayText(c.chosenDay)}" else "✓ Registered",
                             color = MaterialTheme.colorScheme.primary,
                             fontWeight = FontWeight.Medium
                         )
@@ -163,6 +198,10 @@ fun CompletionScreen(onDone: () -> Unit) {
                             }) { Text("Open in another calendar app…") }
                         }
                     } else {
+                        if (c.crossedMidnight) {
+                            Text("Registered on ${dayText(c.chosenDay)}.", style = MaterialTheme.typography.bodyMedium)
+                            Spacer(Modifier.height(4.dp))
+                        }
                         Text(status[c.id] ?: "Waiting for the calendar…", style = MaterialTheme.typography.bodyMedium)
                         if (failed[c.id] == true) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -181,7 +220,8 @@ fun CompletionScreen(onDone: () -> Unit) {
                 Repo.removeTransferred()
                 onDone()
             },
+            enabled = !waitingDay,
             modifier = Modifier.fillMaxWidth()
-        ) { Text("DONE") }
+        ) { Text(if (waitingDay) "Pick its day first" else "DONE") }
     }
 }

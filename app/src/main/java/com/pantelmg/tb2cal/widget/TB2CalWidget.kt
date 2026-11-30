@@ -81,6 +81,7 @@ class TB2CalWidget : AppWidgetProvider() {
                 v.setTextViewText(
                     R.id.completed,
                     when {
+                        Repo.pending.value.any { it.needsDay } -> "Completed! Tap to pick its day."
                         !st.autoRegister -> "Completed! Tap to register."
                         Repo.pending.value.any { !it.registered && AutoRegister.stateOf(it.id) == AutoRegister.State.FAILED } ->
                             "Completed! Tap to retry."
