@@ -186,9 +186,10 @@ data class PlanOccurrence(val item: PlanItem, val day: Long?, val done: Boolean)
 }
 
 object Plan {
-    private val zone: ZoneId get() = ZoneId.systemDefault()
+    /** The app's zone (Settings: Follow the phone's time zone). */
+    private val zone: ZoneId get() = AppTime.zone()
 
-    fun today(): Long = LocalDate.now().toEpochDay()
+    fun today(): Long = LocalDate.now(zone).toEpochDay()
 
     fun dayStartMs(day: Long): Long = LocalDate.ofEpochDay(day).atStartOfDay(zone).toInstant().toEpochMilli()
 

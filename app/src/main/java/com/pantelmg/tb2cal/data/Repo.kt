@@ -43,6 +43,12 @@ object Repo {
             ).also { writeList("blocks", it) { b -> b.toJson() } }
             settings.value = sp.getString("settings", null)
                 ?.let { runCatching { Settings.fromJson(JSONObject(it)) }.getOrNull() } ?: Settings()
+            // TimeBlocks recorded before zones were kept: The phone's zone now (once).
+            if (settings.value.legacyZone.isEmpty()) {
+                settings.value = settings.value.copy(legacyZone = java.util.TimeZone.getDefault().id)
+                sp.edit().putString("settings", settings.value.toJson().toString()).apply()
+            }
+            applyZone(settings.value)
             // Registered items nobody closed with DONE (for example, auto-registered) are dropped after a day.
             val dayAgo = System.currentTimeMillis() - 24L * 3_600_000
             pending.value = (readList("pending") { CompletedBlock.fromJson(it) } ?: emptyList())
@@ -159,11 +165,19 @@ object Repo {
     }
 
     // ---- Settings ----
+    /** Settings: Follow the phone's time zone (and the older TimeBlocks' zone). */
+    private fun applyZone(s: Settings) {
+        com.pantelmg.tb2cal.model.AppTime.legacy = s.legacyZone.ifEmpty { null }
+        com.pantelmg.tb2cal.model.AppTime.home = if (s.followZone) null else s.homeZone.ifEmpty { null }
+        com.pantelmg.tb2cal.model.AppTime.ensure()
+    }
+
     fun updateSettings(f: (Settings) -> Settings) {
         synchronized(lock) {
             val old = settings.value
             val s = f(old)
             settings.value = s
+            if (old.followZone != s.followZone || old.homeZone != s.homeZone || old.legacyZone != s.legacyZone) applyZone(s)
             sp.edit().putString("settings", s.toJson().toString()).apply()
             // Turning reordering off puts every list back in its normal order. (Other switches, like Import from your
             // Gmail or TB Total, keep the orders: Missing entries are skipped, new ones take their normal place.)
@@ -192,10 +206,9 @@ object Repo {
         synchronized(lock) {
             added = pending.value.none { it.sameSession(c) }
             val newPending = if (added) pending.value + c else pending.value
-            val cutoff = System.currentTimeMillis() - 400L * 24 * 3_600_000
-            // (No entry yet for one that crossed midnight: It's added once its day is picked.)
+            // (No entry yet for one that crossed midnight: It's added once its day is picked.) Records are kept for good.
             val newHistory = if (h == null || history.value.any { it.startWallMs == h.startWallMs && it.name == h.name }) history.value
-            else (history.value + h).filter { it.startWallMs >= cutoff }
+            else history.value + h
             sp.edit()
                 .putString("pending", toArray(newPending) { it.toJson() })
                 .putString("history", toArray(newHistory) { it.toJson() })
@@ -219,10 +232,9 @@ object Repo {
             val c = pending.value.firstOrNull { it.id == id } ?: return false
             if (!c.needsDay || (day != c.startDay && day != c.endDay)) return false
             val list = pending.value.map { if (it.id == id) it.copy(chosenDay = day) else it }
-            val cutoff = System.currentTimeMillis() - 400L * 24 * 3_600_000
-            val h = HistoryEntry(c.name, c.colorKey, c.startWallMs, c.activeMs, day)
+            val h = HistoryEntry(c.name, c.colorKey, c.startWallMs, c.activeMs, day, c.zone)
             val newHistory = if (history.value.any { it.startWallMs == h.startWallMs && it.name == h.name }) history.value
-            else (history.value + h).filter { it.startWallMs >= cutoff }
+            else history.value + h
             sp.edit()
                 .putString("pending", toArray(list) { it.toJson() })
                 .putString("history", toArray(newHistory) { it.toJson() })
@@ -249,24 +261,24 @@ object Repo {
     fun removeTransferred() = setPending(pending.value.filterNot { it.registered })
 
     // ---- History (statistics) ----
-    /** Keeps about 13 months, enough for the monthly view and a year back. */
+    /** Records are kept for good (the past is history). */
     fun addHistory(e: HistoryEntry) {
         synchronized(lock) {
-            val cutoff = System.currentTimeMillis() - 400L * 24 * 3_600_000
-            val list = (history.value + e).filter { it.startWallMs >= cutoff }
+            val list = history.value + e
             history.value = list
             writeList("history", list) { it.toJson() }
         }
     }
 
     /**
-     * Deletes one statistic: Every TimeBlock with this name (case and spacing ignored) that started
-     * in [fromMs, toMs). Longer periods containing them shrink by the same amount automatically.
+     * Deletes one statistic: Every TimeBlock with this name (case and spacing ignored) that counts on a day in
+     * [from, toExclusive). Longer periods containing them shrink by the same amount automatically.
      */
-    fun removeHistory(nameKey: String, fromMs: Long, toMs: Long) {
+    fun removeHistory(nameKey: String, from: java.time.LocalDate, toExclusive: java.time.LocalDate) {
         synchronized(lock) {
             val list = history.value.filterNot {
-                it.name.trim().lowercase() == nameKey && it.placedMs >= fromMs && it.placedMs < toMs
+                val d = it.localDay
+                it.name.trim().lowercase() == nameKey && !d.isBefore(from) && d.isBefore(toExclusive)
             }
             history.value = list
             writeList("history", list) { it.toJson() }

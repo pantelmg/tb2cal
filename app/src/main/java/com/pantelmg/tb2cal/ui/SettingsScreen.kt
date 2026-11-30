@@ -632,6 +632,25 @@ fun SettingsScreen(onBack: () -> Unit, onOpenReliability: () -> Unit, onOpenData
             }
             RowDivider()
 
+            // Time zone: Follow the phone's (default) or stay on home time; Completed TimeBlocks never move.
+            val homeCity = settings.homeZone.substringAfterLast('/').replace('_', ' ').ifEmpty { "home" }
+            fun setFollow(v: Boolean) {
+                // Turning it OFF: Home is the phone's zone now.
+                Repo.updateSettings { it.copy(followZone = v, homeZone = if (v) it.homeZone else java.util.TimeZone.getDefault().id) }
+                com.pantelmg.tb2cal.service.TimeZoneSync.resync(ctx, events = true)
+            }
+            SettingRow(
+                icon = painterResource(R.drawable.ic_s_language),
+                title = "Follow the phone's time zone",
+                subtitle = (if (settings.followZone) "ON: Away from home, Tasks, Events and reminders keep their clock times in the " +
+                    "local time (09:00 rings at 09:00 there); Back home, they're back at once."
+                else "OFF: Everything stays on $homeCity time, wherever you are (09:00 rings at 09:00 $homeCity time).") +
+                    " Completed TimeBlocks always keep the day and times they were lived.",
+                onClick = { setFollow(!settings.followZone) },
+                trailing = { Switch(checked = settings.followZone, onCheckedChange = { v -> setFollow(v) }) }
+            )
+            RowDivider()
+
             // One color for all Tasks and one for all Events (presets only; changes past and future ones).
             SettingRow(
                 icon = painterResource(R.drawable.ic_s_task),

@@ -65,6 +65,8 @@ object Engine {
             runningSinceElapsed = SystemClock.elapsedRealtime(),
             runningSinceWall = nowWall,
             bootCount = bootCount(ctx),
+            // Recorded in the zone it's lived in (the app's zone now).
+            zone = com.pantelmg.tb2cal.model.AppTime.zone().id,
         )
         set(ctx, s)
     }
@@ -133,13 +135,14 @@ object Engine {
             startPartMs = if (crossed) m.accFirstMid.coerceIn(0, active) else 0,
             endDay = if (crossed) endDay else -1,
             endPartMs = if (crossed) (active - m.accLastMid).coerceIn(0, active) else 0,
+            zone = s.zone ?: com.pantelmg.tb2cal.model.AppTime.zone().id,
         )
         val idle = Session()
         _state.value = idle
         // Crossed midnight: Held back (not in the records or the calendar) until its day is picked on the
         // completion screen, which opens with the app until then.
         val added = Repo.commitCompletion(
-            c, if (c.needsDay) null else HistoryEntry(c.name, c.colorKey, c.startWallMs, c.activeMs), idle
+            c, if (c.needsDay) null else HistoryEntry(c.name, c.colorKey, c.startWallMs, c.activeMs, zone = c.zone), idle
         )
         Alarms.sync(ctx, idle)
         if (!added) return null

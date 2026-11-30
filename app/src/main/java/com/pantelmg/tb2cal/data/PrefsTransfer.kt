@@ -29,7 +29,7 @@ object PrefsTransfer {
      */
     private val PHONE_KEYS = listOf(
         "sound", "soundTitle", "cal", "chv",
-        "ackAuto", "ackSaver", "ackLock", "ackFloating", "ackCalSync", "ackCalAuto", "ackCalData", "hideRel", "permAsked", "tutorial",
+        "ackAuto", "ackSaver", "ackLock", "ackFloating", "ackCalSync", "ackCalAuto", "ackCalData", "hideRel", "permAsked", "tutorial", "homeTz", "tbZone",
         "gmailView", "gmailAccount", "holidayOff", "hidden", "hiddenOnce",
         "showCompletion", "planDay", "planDayOn",
     )
@@ -41,6 +41,8 @@ object PrefsTransfer {
         ackFloating = cur.ackFloating, ackCalendarSync = cur.ackCalendarSync, ackCalendarAutostart = cur.ackCalendarAutostart,
         ackCalendarData = cur.ackCalendarData, hideReliabilityCard = cur.hideReliabilityCard,
         permissionsAsked = cur.permissionsAsked, tutorialSeen = cur.tutorialSeen,
+        // This phone's zones: Home is where this phone was when the setting was turned OFF.
+        homeZone = cur.homeZone.ifEmpty { java.util.TimeZone.getDefault().id }, legacyZone = cur.legacyZone,
         gmailView = cur.gmailView, gmailAccount = cur.gmailAccount, holidayOff = cur.holidayOff,
         hiddenEvents = cur.hiddenEvents, hiddenInstances = cur.hiddenInstances,
         completionToShow = cur.completionToShow, planWidgetDay = cur.planWidgetDay, planWidgetDaySetOn = cur.planWidgetDaySetOn,

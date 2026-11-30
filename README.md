@@ -108,6 +108,11 @@ manager widget's **+**, which ask: Add Task (a ticked square) or Add Event (a ca
   - Data management (Export/Import/Delete) works either way, as an explicit, confirmed action.
 - **Remind me before:** A scrollable bar (Start, the default, then 5m up to 24h) with **Enter** fixed on the right, for
   any time up to 48h59m before timed tasks and events.
+- **Follow the phone's time zone** (on by default): Away from home, Tasks, Events and their reminders keep their clock
+  times in the local zone (09:00 rings at 09:00 there), and TB2Cal's Events in the phone's calendar move with them;
+  When the phone's zone changes back, everything is back at once. **Off:** Everything stays on home time (the zone when
+  it was turned off), wherever the phone is. Either way, completed TimeBlocks always keep the day and the times they
+  were lived. A change of the phone's clock also re-places the reminders.
 - **Visible to other calendar apps** (on by default): Completed TimeBlocks and Events also show in the phone's other
   calendar apps; Off hides TB2Cal's phone calendar there (and the completion screen's Open in another calendar app).
 - **Task and Event colors:** One preset color for all tasks and one for all events; Changing it recolors past and
@@ -118,6 +123,7 @@ manager widget's **+**, which ask: Add Task (a ticked square) or Add Event (a ca
   and on brings them back; Turning Allow hiding off shows them while it's off.
 
 ## Statistics tab
+Every completed TimeBlock is kept for good (nothing is dropped with age), so any past period can be viewed.
 - **Daily, Weekly, Monthly and Yearly** totals per TimeBlock name; ‹ › go to earlier or later periods. The period and
   view you picked (**List / Graph / Pie**, stacked next to the total) are remembered.
 - **List:** Each name with its count, total and a bar; The bin deletes that sum from Statistics (after you confirm).

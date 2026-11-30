@@ -805,10 +805,10 @@ fun CalendarScreen() {
                     toDelete = null
                     parts.forEach { p ->
                         val name = p.blockName ?: return@forEach
-                        Repo.removeHistoryEntry(name, p.startMs)
+                        Repo.removeHistoryEntry(name, p.recordStartMs)
                     }
                     scope.launch(Dispatchers.IO) {
-                        parts.forEach { p -> CalendarWriter.deleteFromLocal(ctx, p.label, p.startMs) }
+                        parts.forEach { p -> CalendarWriter.deleteFromLocal(ctx, p.label, p.recordStartMs) }
                     }
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },

@@ -115,6 +115,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onResume() {
+        com.pantelmg.tb2cal.model.AppTime.ensure() // (Staying on home time: In case Android moved the process.)
         com.pantelmg.tb2cal.plan.Plans.onAppResume(this)
         super.onResume()
         // Opening the app (icon, widget, notification…) shows a waiting timer's completion screen first; There DONE

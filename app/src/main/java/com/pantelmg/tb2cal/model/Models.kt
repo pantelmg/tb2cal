@@ -96,6 +96,8 @@ data class Session(
     val accFirstMid: Long = -1,
     val accLastMid: Long = -1,
     val checkedWall: Long = 0,
+    /** The zone it started in (it's recorded in that zone, as lived). */
+    val zone: String? = null,
 ) {
     val active: Boolean get() = status != Status.IDLE
 
@@ -130,7 +132,7 @@ data class Session(
         .put("color", colorKey ?: "").put("mode", mode.name).put("target", targetMs)
         .put("start", startWallMs).put("acc", accumulatedMs)
         .put("runE", runningSinceElapsed).put("runW", runningSinceWall).put("boot", bootCount)
-        .put("m1", accFirstMid).put("mL", accLastMid).put("chk", checkedWall)
+        .put("m1", accFirstMid).put("mL", accLastMid).put("chk", checkedWall).put("z", zone ?: "")
 
     companion object {
         fun fromJson(o: JSONObject) = Session(
@@ -148,6 +150,7 @@ data class Session(
             accFirstMid = o.optLong("m1", -1L),
             accLastMid = o.optLong("mL", -1L),
             checkedWall = o.optLong("chk", 0L),
+            zone = o.optString("z").ifEmpty { null },
         )
     }
 }
@@ -174,6 +177,8 @@ data class CompletedBlock(
     val endDay: Long = -1,
     val endPartMs: Long = 0,
     val chosenDay: Long = -1,
+    /** The zone it was lived in. */
+    val zone: String? = null,
 ) {
     val label: String get() = "${Fmt.duration(activeMs)} $name"
     val registered: Boolean get() = eventId != null || remoteId != null
@@ -192,6 +197,7 @@ data class CompletedBlock(
         .put("event", eventId ?: -1L).put("cal", calendarName ?: "")
         .put("remote", remoteId ?: "").put("link", link ?: "")
         .put("d1", startDay).put("p1", startPartMs).put("d2", endDay).put("p2", endPartMs).put("day", chosenDay)
+        .put("z", zone ?: "")
 
     companion object {
         fun fromJson(o: JSONObject) = CompletedBlock(
@@ -211,31 +217,43 @@ data class CompletedBlock(
             endDay = o.optLong("d2", -1L),
             endPartMs = o.optLong("p2", 0L),
             chosenDay = o.optLong("day", -1L),
+            zone = o.optString("z").ifEmpty { null },
         )
     }
 }
 
 /**
  * One completed TimeBlock, kept for statistics (independent of calendar registration). [day]: The day picked for
- * one that crossed midnight (null: Its start day).
+ * one that crossed midnight (null: Its start day). [zone]: The time zone it was lived in (null: Recorded before
+ * zones were kept), so it always shows on the day and at the times it was lived, wherever the phone is.
  */
 data class HistoryEntry(
     val name: String, val colorKey: String?, val startWallMs: Long, val activeMs: Long, val day: Long? = null,
+    val zone: String? = null,
 ) {
     /**
-     * Where it counts (Calendar, Statistics, Goals, data management): Its start, or the start of the day picked for
-     * it (it then counts from that day's first hour).
+     * Its start as lived (in its own zone), or, picked onto its end day, that day's first moment: Where it counts
+     * (Calendar, Statistics, Goals, data management).
      */
-    val placedMs: Long get() = if (day == null) startWallMs else maxOf(startWallMs, Plan.dayStartMs(day))
+    val localStart: java.time.LocalDateTime get() {
+        val lived = java.time.Instant.ofEpochMilli(startWallMs).atZone(AppTime.zoneOf(zone)).toLocalDateTime()
+        return if (day != null && day > lived.toLocalDate().toEpochDay()) java.time.LocalDate.ofEpochDay(day).atStartOfDay()
+        else lived
+    }
+    val localDay: java.time.LocalDate get() = localStart.toLocalDate()
 
     fun toJson(): JSONObject = JSONObject()
         .put("n", name).put("c", colorKey ?: "").put("s", startWallMs).put("a", activeMs)
-        .apply { if (day != null) put("d", day) }
+        .apply {
+            if (day != null) put("d", day)
+            if (zone != null) put("z", zone)
+        }
 
     companion object {
         fun fromJson(o: JSONObject) = HistoryEntry(
             o.getString("n"), o.optString("c").ifEmpty { null }, o.getLong("s"), o.getLong("a"),
-            if (o.has("d")) o.getLong("d") else null
+            if (o.has("d")) o.getLong("d") else null,
+            if (o.has("z")) o.optString("z").ifEmpty { null } else null,
         )
     }
 }
@@ -278,6 +296,11 @@ data class Settings(
     val permissionsAsked: Boolean = false,
     /** The tutorial was seen (or skipped) after a fresh install; Settings → Tutorial opens it any time. */
     val tutorialSeen: Boolean = false,
+    /** Follow the phone's time zone (ON) or stay on [homeZone] (OFF): See AppTime. */
+    val followZone: Boolean = true,
+    val homeZone: String = "",
+    /** The zone of TimeBlocks recorded before zones were kept (set once, on this phone). */
+    val legacyZone: String = "",
     /** Countdown presets on the main screen (minutes, ascending). */
     val presets: List<Int> = DEFAULT_PRESETS,
     /** Calendar tab and widget: Merge same-name TimeBlocks of a day into one total. */
@@ -344,7 +367,8 @@ data class Settings(
         .put("showCompletion", completionToShow).put("ackFloating", ackFloating)
         .put("hideRel", hideReliabilityCard)
         .put("ackCalSync", ackCalendarSync)
-        .put("ackCalAuto", ackCalendarAutostart).put("ackCalData", ackCalendarData).put("permAsked", permissionsAsked).put("tutorial", tutorialSeen).put("autoReg", autoRegister)
+        .put("ackCalAuto", ackCalendarAutostart).put("ackCalData", ackCalendarData).put("permAsked", permissionsAsked).put("tutorial", tutorialSeen)
+        .put("followTz", followZone).put("homeTz", homeZone).put("tbZone", legacyZone).put("autoReg", autoRegister)
         .put("gmailView", gmailView)
         .put("timers", JSONObject().also { j -> blockTimers.forEach { (k, v) -> j.put(k, v) } })
         .put("presets", org.json.JSONArray().also { a -> presets.forEach { a.put(it) } })
@@ -423,6 +447,9 @@ data class Settings(
             permissionsAsked = o.optBoolean("permAsked"),
             // Saved settings without it: Installed before the tutorial existed, so it isn't shown (fresh installs only).
             tutorialSeen = o.optBoolean("tutorial", true),
+            followZone = o.optBoolean("followTz", true),
+            homeZone = o.optString("homeTz"),
+            legacyZone = o.optString("tbZone"),
         )
     }
 }
@@ -482,7 +509,7 @@ data class Goal(
          */
         fun setLater(g: Goal?, endDay: Long): Boolean =
             g != null && g.minutes > 0 && g.setAt > 0 &&
-                java.time.Instant.ofEpochMilli(g.setAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toEpochDay() >= endDay
+                java.time.Instant.ofEpochMilli(g.setAt).atZone(com.pantelmg.tb2cal.model.AppTime.zone()).toLocalDate().toEpochDay() >= endDay
 
         /**
          * Sets a goal. One-off: Only for that period. Onward: From that period on, replacing onward goals set for

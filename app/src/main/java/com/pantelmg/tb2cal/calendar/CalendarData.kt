@@ -27,6 +27,11 @@ data class DayItem(
     val blockName: String? = null,
     /** TimeBlocks only: Active time. */
     val activeMs: Long = 0,
+    /**
+     * TimeBlocks only: Its real start (its identity: Deleting, keys). [startMs] is when it shows: As lived, in its own
+     * zone, wherever the phone is now.
+     */
+    val recordStartMs: Long = startMs,
     /** TB Total: The TimeBlocks merged into this one (empty when not merged). */
     val parts: List<DayItem> = emptyList(),
     /** Gmail events only: The event's id (shared by all its repeats), for hiding, and whether it repeats. */
@@ -84,7 +89,7 @@ object CalendarData {
         return when {
             plan != null -> "p:${plan.id}"
             i.isTimeBlock && i.parts.isNotEmpty() -> "tbt:${i.blockName?.trim()?.lowercase()}"
-            i.isTimeBlock -> "tb:${i.blockName?.trim()?.lowercase()}@${i.startMs}"
+            i.isTimeBlock -> "tb:${i.blockName?.trim()?.lowercase()}@${i.recordStartMs}"
             else -> "g:${i.eventId}@${i.startMs}"
         }
     }
@@ -119,7 +124,7 @@ object CalendarData {
         history: List<HistoryEntry>, items: List<PlanItem>, from: LocalDate, toExclusive: LocalDate,
         timeBlocks: Boolean = true, tasks: Boolean = true, events: Boolean = true, openDay: Long? = null,
     ): MutableMap<LocalDate, MutableList<DayItem>> {
-        val zone = ZoneId.systemDefault()
+        val zone = com.pantelmg.tb2cal.model.AppTime.zone()
         val fromMs = from.atStartOfDay(zone).toInstant().toEpochMilli()
         val toMs = toExclusive.atStartOfDay(zone).toInstant().toEpochMilli()
         val out = mutableMapOf<LocalDate, MutableList<DayItem>>()
@@ -128,13 +133,18 @@ object CalendarData {
         }
 
         // Completed TimeBlocks
-        // (On its start day, or on the day picked for one that crossed midnight.)
-        if (timeBlocks) history.filter { it.placedMs in fromMs until toMs }.forEach { h ->
+        // As lived: On its day and at its times in the zone it was lived in (or on the day picked for one that crossed
+        // midnight), wherever the phone is now.
+        if (timeBlocks) history.forEach { h ->
+            val local = h.localStart
+            val d = local.toLocalDate()
+            if (d.isBefore(from) || !d.isBefore(toExclusive)) return@forEach
+            val shown = local.atZone(zone).toInstant().toEpochMilli()
             add(
-                Instant.ofEpochMilli(h.placedMs).atZone(zone).toLocalDate(),
+                d,
                 DayItem("${Fmt.duration(h.activeMs)} ${h.name}", GoogleColors.byKey(h.colorKey)?.argb?.toInt() ?: DEFAULT_COLOR,
-                    h.startWallMs, h.startWallMs + h.activeMs, allDay = false, isTimeBlock = true, blockName = h.name,
-                    activeMs = h.activeMs)
+                    shown, shown + h.activeMs, allDay = false, isTimeBlock = true, blockName = h.name,
+                    activeMs = h.activeMs, recordStartMs = h.startWallMs)
             )
         }
 
@@ -206,7 +216,7 @@ object CalendarData {
 
     /** Reads the Gmail events of [from, toExclusive) and keeps them. Blocking: Call off the main thread. */
     fun fetchGmail(ctx: Context, from: LocalDate, toExclusive: LocalDate, st: Settings = Repo.settings.value): List<GmailEvent> {
-        val zone = ZoneId.systemDefault()
+        val zone = com.pantelmg.tb2cal.model.AppTime.zone()
         val fromMs = from.atStartOfDay(zone).toInstant().toEpochMilli()
         val toMs = toExclusive.atStartOfDay(zone).toInstant().toEpochMilli()
         val events = CalendarWriter.gmailEvents(ctx, fromMs - 86_400_000L, toMs + 86_400_000L, st.gmailAccount, st.holidayOff)
@@ -244,11 +254,11 @@ object CalendarData {
     ): Map<LocalDate, List<DayItem>> {
         val out = own.mapValues { (_, l) -> l.toMutableList() }.toMutableMap()
         if (st.gmailView && events != null) {
-            val zone = ZoneId.systemDefault()
+            val zone = com.pantelmg.tb2cal.model.AppTime.zone()
             fun add(d: LocalDate, item: DayItem) {
                 if (!d.isBefore(from) && d.isBefore(toExclusive)) out.getOrPut(d) { mutableListOf() } += item
             }
-            val blockKeys = own.values.flatten().filter { it.isTimeBlock }.map { it.label to it.startMs }.toSet()
+            val blockKeys = own.values.flatten().filter { it.isTimeBlock }.flatMap { b -> (b.parts.ifEmpty { listOf(b) }).map { it.label to it.recordStartMs } }.toSet()
             val hidden = if (st.allowHide) st.hiddenEvents else emptySet()
             val hiddenOnce = if (st.allowHide) st.hiddenInstances else emptySet()
             events.forEach { e ->

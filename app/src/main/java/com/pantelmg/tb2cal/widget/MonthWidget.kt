@@ -88,7 +88,7 @@ class MonthWidget : AppWidgetProvider() {
         private fun build(ctx: Context, widgetId: Int): RemoteViews {
             val v = RemoteViews(ctx.packageName, R.layout.widget_month)
             val locale = Locale.getDefault()
-            val zone = ZoneId.systemDefault()
+            val zone = com.pantelmg.tb2cal.model.AppTime.zone()
             val today = LocalDate.now(zone)
             val offset = prefs(ctx).getInt(key(widgetId), 0)
             val month = today.withDayOfMonth(1).plusMonths(offset.toLong())

@@ -149,7 +149,7 @@ internal fun title(p: StatsPeriod, offset: Int, start: LocalDate, end: LocalDate
     }
 }
 
-internal fun epochMs(d: LocalDate) = d.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+internal fun epochMs(d: LocalDate) = d.atStartOfDay(com.pantelmg.tb2cal.model.AppTime.zone()).toInstant().toEpochMilli()
 
 /** Graph columns: Daily = 24 hours, Weekly/Monthly = days, Yearly = 12 months. */
 internal fun statsBucketCount(p: StatsPeriod, start: LocalDate, end: LocalDate): Int = when (p) {
@@ -158,15 +158,13 @@ internal fun statsBucketCount(p: StatsPeriod, start: LocalDate, end: LocalDate):
     else -> (end.toEpochDay() - start.toEpochDay()).toInt()
 }
 
-/** Column index → (name key → total ms) for the TimeBlocks that started inside the period. */
+/** Column index → (name key → total ms) for the TimeBlocks that count inside the period (as lived). */
 internal fun statsBuckets(history: List<HistoryEntry>, p: StatsPeriod, start: LocalDate, end: LocalDate): List<Map<String, Long>> {
-    val zone = ZoneId.systemDefault()
     val n = statsBucketCount(p, start, end)
     val out = List(n) { mutableMapOf<String, Long>() }
-    val from = epochMs(start)
-    val to = epochMs(end)
-    history.filter { it.placedMs in from until to }.forEach { h ->
-        val t = java.time.Instant.ofEpochMilli(h.placedMs).atZone(zone)
+    // As lived (its own zone, or the day picked for one that crossed midnight).
+    history.filter { val d = it.localDay; !d.isBefore(start) && d.isBefore(end) }.forEach { h ->
+        val t = h.localStart
         val i = when (p) {
             StatsPeriod.DAILY -> t.hour
             StatsPeriod.YEARLY -> t.monthValue - 1
@@ -180,10 +178,8 @@ internal fun statsBuckets(history: List<HistoryEntry>, p: StatsPeriod, start: Lo
 
 /** Sums same-name TimeBlocks (case and spacing ignored) that started inside the period. */
 internal fun summarize(history: List<HistoryEntry>, start: LocalDate, end: LocalDate): List<StatRow> {
-    val from = epochMs(start)
-    val to = epochMs(end)
     return history
-        .filter { it.placedMs in from until to }
+        .filter { val d = it.localDay; !d.isBefore(start) && d.isBefore(end) }
         .groupBy { it.name.trim().lowercase() }
         .map { (key, list) ->
             val latest = list.maxBy { it.startWallMs }
@@ -479,7 +475,7 @@ fun StatsScreen() {
             },
             confirmButton = {
                 TextButton(onClick = {
-                    Repo.removeHistory(r.key, epochMs(start), epochMs(end))
+                    Repo.removeHistory(r.key, start, end)
                     toDelete = null
                 }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
             },

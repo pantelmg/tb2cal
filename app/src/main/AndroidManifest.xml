@@ -130,6 +130,16 @@
             android:name=".plan.ReminderReceiver"
             android:exported="false" />
 
+        <!-- The phone's time zone or clock changed: Reminders, widgets and Events placed again (Settings). -->
+        <receiver
+            android:name=".service.TimeChangeReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
+
         <receiver
             android:name=".service.BootReceiver"
             android:exported="true">
