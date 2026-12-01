@@ -32,12 +32,10 @@ class TimeblockService : Service() {
     private var collector: Job? = null
     private var dueJob: Job? = null
     private var tickJob: Job? = null
-    private var lastStartId = 0
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        lastStartId = startId
         Engine.init(this)
         when (intent?.action) {
             ACTION_START -> startFromSettings()
@@ -45,7 +43,15 @@ class TimeblockService : Service() {
             ACTION_RESUME -> Engine.resume(this)
             ACTION_STOP -> Engine.stop(this)
         }
-        if (!goForeground(Notifications.ongoing(this, Engine.state.value))) {
+        val s = Engine.state.value
+        if (!goForeground(Notifications.ongoing(this, s))) {
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        // Nothing running (just stopped or completed, a late widget/notification action, or a restart by Android):
+        // Android requires the foreground start, but no notification may stay behind (it would only say "TB2Cal").
+        if (!s.active) {
+            removeNotification()
             stopSelf()
             return START_NOT_STICKY
         }
@@ -69,8 +75,8 @@ class TimeblockService : Service() {
         tickJob?.cancel()
         tickJob = null
         if (!s.active) {
-            ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-            stopSelfResult(lastStartId)
+            removeNotification()
+            stopSelf()
             return
         }
         getSystemService(NotificationManager::class.java)
@@ -98,6 +104,12 @@ class TimeblockService : Service() {
         }
     }
 
+    /** Takes the TimeBlock notification away (as a foreground notification, and in case it was posted again). */
+    private fun removeNotification() {
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        getSystemService(NotificationManager::class.java)?.cancel(Notifications.ONGOING_ID)
+    }
+
     private fun goForeground(n: Notification): Boolean = try {
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(Notifications.ONGOING_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
@@ -119,6 +131,7 @@ class TimeblockService : Service() {
         scope.cancel()
         // Destroyed while a block is still active = killed by the system, not by us.
         if (Engine.state.value.active) Alarms.scheduleHeartbeat(this, REVIVE_DELAY_MS)
+        else getSystemService(NotificationManager::class.java)?.cancel(Notifications.ONGOING_ID)
         super.onDestroy()
     }
 

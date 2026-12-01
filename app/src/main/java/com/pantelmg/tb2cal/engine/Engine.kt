@@ -142,7 +142,7 @@ object Engine {
         // Crossed midnight: Held back (not in the records or the calendar) until its day is picked on the
         // completion screen, which opens with the app until then.
         val added = Repo.commitCompletion(
-            c, if (c.needsDay) null else HistoryEntry(c.name, c.colorKey, c.startWallMs, c.activeMs, zone = c.zone), idle
+            c, if (c.needsDay) null else HistoryEntry(c.name, c.colorKey, c.startWallMs, c.activeMs, zone = c.zone, endWallMs = c.endWallMs), idle
         )
         Alarms.sync(ctx, idle)
         if (!added) return null

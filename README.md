@@ -37,6 +37,9 @@ access; **Settings → Tutorial** (at the top) opens it any time.
   Goals or the phone's calendar), the completion screen opens first whenever the app opens, and DONE and Back wait.
   It then counts on the picked day (from that day's first hour, if it's the end day). The phone's calendar event
   always keeps its real times. Over two midnights, only the start and end days are offered.
+  Later, in the Calendar tab's day list, an arrow next to its bin moves it to its other day (← the day before,
+  → the day after), wherever previous day editing allows changing both days (so, with it OFF, not once the first of
+  them has passed); Not with TB Total on.
   Stopwatch: It shows right after Complete (app, notification or widget).
 - **Live time** in the app and the notification, updated exactly when each second changes.
 - **Secondary color** (Settings → Appearance): The phone's colors (default), or Purple, Blue, Teal, Green, Yellow,

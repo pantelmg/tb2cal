@@ -230,7 +230,15 @@ data class CompletedBlock(
 data class HistoryEntry(
     val name: String, val colorKey: String?, val startWallMs: Long, val activeMs: Long, val day: Long? = null,
     val zone: String? = null,
+    /** Its real end (null: Recorded before ends were kept; Then its start plus its active time). */
+    val endWallMs: Long? = null,
 ) {
+    /** The days it was lived on, in its own zone: Start day and end day (the same unless it crossed midnight). */
+    val livedStartDay: Long get() =
+        java.time.Instant.ofEpochMilli(startWallMs).atZone(AppTime.zoneOf(zone)).toLocalDate().toEpochDay()
+    val livedEndDay: Long get() =
+        java.time.Instant.ofEpochMilli(endWallMs ?: (startWallMs + activeMs)).atZone(AppTime.zoneOf(zone)).toLocalDate().toEpochDay()
+
     /**
      * Its start as lived (in its own zone), or, picked onto its end day, that day's first moment: Where it counts
      * (Calendar, Statistics, Goals, data management).
@@ -247,6 +255,7 @@ data class HistoryEntry(
         .apply {
             if (day != null) put("d", day)
             if (zone != null) put("z", zone)
+            if (endWallMs != null) put("e", endWallMs)
         }
 
     companion object {
@@ -254,6 +263,7 @@ data class HistoryEntry(
             o.getString("n"), o.optString("c").ifEmpty { null }, o.getLong("s"), o.getLong("a"),
             if (o.has("d")) o.getLong("d") else null,
             if (o.has("z")) o.optString("z").ifEmpty { null } else null,
+            if (o.has("e")) o.getLong("e") else null,
         )
     }
 }

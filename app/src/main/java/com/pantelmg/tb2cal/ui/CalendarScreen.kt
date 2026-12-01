@@ -51,6 +51,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
@@ -910,6 +912,21 @@ private fun EntryRow(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        // One that crossed midnight: An arrow moves it to its other day (← the day before, → the day after); Like
+        // removing, only where previous day editing allows changing both days (Settings).
+        val other = item.otherDay
+        if (item.isTimeBlock && !settings.tbTotal && other != null &&
+            com.pantelmg.tb2cal.plan.Plans.canChange(minOf(other, day.toEpochDay()))
+        ) {
+            val name = item.blockName
+            IconButton(onClick = { if (name != null) Repo.moveHistoryEntry(name, item.recordStartMs, other) }) {
+                Icon(
+                    if (other < day.toEpochDay()) Icons.AutoMirrored.Filled.ArrowBack else Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = if (other < day.toEpochDay()) "Move to the day before" else "Move to the day after",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
         // TimeBlocks can be deleted; Gmail events are read-only, but can be hidden (Settings).
         if (item.isTimeBlock) {

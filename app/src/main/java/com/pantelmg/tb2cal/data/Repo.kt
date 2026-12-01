@@ -232,7 +232,7 @@ object Repo {
             val c = pending.value.firstOrNull { it.id == id } ?: return false
             if (!c.needsDay || (day != c.startDay && day != c.endDay)) return false
             val list = pending.value.map { if (it.id == id) it.copy(chosenDay = day) else it }
-            val h = HistoryEntry(c.name, c.colorKey, c.startWallMs, c.activeMs, day, c.zone)
+            val h = HistoryEntry(c.name, c.colorKey, c.startWallMs, c.activeMs, day, c.zone, c.endWallMs)
             val newHistory = if (history.value.any { it.startWallMs == h.startWallMs && it.name == h.name }) history.value
             else history.value + h
             sp.edit()
@@ -261,6 +261,24 @@ object Repo {
     fun removeTransferred() = setPending(pending.value.filterNot { it.registered })
 
     // ---- History (statistics) ----
+    /**
+     * A TimeBlock that crossed midnight goes to its other day ([day]: its start or end day, as lived): It then
+     * counts there in the Calendar, Statistics and Goals. The phone's calendar event keeps its real times.
+     */
+    fun moveHistoryEntry(name: String, startWallMs: Long, day: Long) {
+        synchronized(lock) {
+            val list = history.value.map { h ->
+                if (h.name != name || h.startWallMs != startWallMs) h
+                else if (day != h.livedStartDay && day != h.livedEndDay) h
+                else h.copy(day = if (day == h.livedStartDay) null else day)
+            }
+            if (list == history.value) return
+            writeList("history", list) { it.toJson() }
+            history.value = list
+        }
+        changed()
+    }
+
     /** Records are kept for good (the past is history). */
     fun addHistory(e: HistoryEntry) {
         synchronized(lock) {
