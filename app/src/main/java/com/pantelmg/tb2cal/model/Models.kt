@@ -232,6 +232,8 @@ data class HistoryEntry(
     val zone: String? = null,
     /** Its real end (null: Recorded before ends were kept; Then its start plus its active time). */
     val endWallMs: Long? = null,
+    /** The user's comment (optional; Calendar tab's day list, completion screen, Export PDF). */
+    val note: String? = null,
 ) {
     /** The days it was lived on, in its own zone: Start day and end day (the same unless it crossed midnight). */
     val livedStartDay: Long get() =
@@ -256,6 +258,7 @@ data class HistoryEntry(
             if (day != null) put("d", day)
             if (zone != null) put("z", zone)
             if (endWallMs != null) put("e", endWallMs)
+            if (!note.isNullOrBlank()) put("note", note)
         }
 
     companion object {
@@ -264,6 +267,7 @@ data class HistoryEntry(
             if (o.has("d")) o.getLong("d") else null,
             if (o.has("z")) o.optString("z").ifEmpty { null } else null,
             if (o.has("e")) o.getLong("e") else null,
+            o.optString("note").ifBlank { null },
         )
     }
 }

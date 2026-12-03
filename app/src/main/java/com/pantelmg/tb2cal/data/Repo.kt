@@ -279,6 +279,19 @@ object Repo {
         changed()
     }
 
+    /** A TimeBlock's comment ([note] null: Removed). Allowed on any day: It's a note, not the record. */
+    fun setHistoryNote(name: String, startWallMs: Long, note: String?) {
+        synchronized(lock) {
+            val list = history.value.map { h ->
+                if (h.name == name && h.startWallMs == startWallMs) h.copy(note = note?.trim()?.ifEmpty { null }) else h
+            }
+            if (list == history.value) return
+            writeList("history", list) { it.toJson() }
+            history.value = list
+        }
+        changed()
+    }
+
     /** Records are kept for good (the past is history). */
     fun addHistory(e: HistoryEntry) {
         synchronized(lock) {

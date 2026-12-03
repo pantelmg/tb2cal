@@ -34,6 +34,8 @@ data class DayItem(
     val recordStartMs: Long = startMs,
     /** TimeBlocks that crossed midnight: The other day it can be moved to (its start or end day), else null. */
     val otherDay: Long? = null,
+    /** TimeBlocks: The user's comment, if any. */
+    val note: String? = null,
     /** TB Total: The TimeBlocks merged into this one (empty when not merged). */
     val parts: List<DayItem> = emptyList(),
     /** Gmail events only: The event's id (shared by all its repeats), for hiding, and whether it repeats. */
@@ -149,7 +151,8 @@ object CalendarData {
                 DayItem("${Fmt.duration(h.activeMs)} ${h.name}", GoogleColors.byKey(h.colorKey)?.argb?.toInt() ?: DEFAULT_COLOR,
                     shown, shown + h.activeMs, allDay = false, isTimeBlock = true, blockName = h.name,
                     activeMs = h.activeMs, recordStartMs = h.startWallMs,
-                    otherDay = if (last <= first) null else if (d.toEpochDay() == first) last else first)
+                    otherDay = if (last <= first) null else if (d.toEpochDay() == first) last else first,
+                    note = h.note)
             )
         }
 

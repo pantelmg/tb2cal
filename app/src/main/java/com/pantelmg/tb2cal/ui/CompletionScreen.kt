@@ -30,6 +30,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -52,6 +54,9 @@ import java.util.Date
 fun CompletionScreen(onDone: () -> Unit) {
     val ctx = LocalContext.current
     val pending by Repo.pending.collectAsState()
+    // (Comments are kept with the records.)
+    val history by Repo.history.collectAsState()
+    var commentFor by remember { mutableStateOf<com.pantelmg.tb2cal.model.CompletedBlock?>(null) }
     val scope = rememberCoroutineScope()
     val status = remember { mutableStateMapOf<String, String>() }
     val failed = remember { mutableStateMapOf<String, Boolean>() }
@@ -210,8 +215,33 @@ fun CompletionScreen(onDone: () -> Unit) {
                             }
                         }
                     }
+                    // Optional comment (once it's in the records: Right away, or after picking its day).
+                    val record = history.firstOrNull { it.startWallMs == c.startWallMs && it.name == c.name }
+                    if (record != null) {
+                        Spacer(Modifier.height(8.dp))
+                        if (!record.note.isNullOrBlank()) {
+                            Text(
+                                record.note, style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        TextButton(onClick = { commentFor = c }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                            Text(if (record.note.isNullOrBlank()) "Add a comment" else "Edit comment")
+                        }
+                    }
                 }
             }
+        }
+        commentFor?.let { c ->
+            CommentDialog(
+                label = c.label,
+                current = history.firstOrNull { it.startWallMs == c.startWallMs && it.name == c.name }?.note,
+                onSave = { note ->
+                    Repo.setHistoryNote(c.name, c.startWallMs, note)
+                    commentFor = null
+                },
+                onDismiss = { commentFor = null }
+            )
         }
 
         Spacer(Modifier.height(8.dp))

@@ -21,7 +21,8 @@ import java.util.Locale
 
 /**
  * Writes the Statistics graph of one period as an A4 PDF: Title, period, total, the stacked-column graph with
- * its axes, the pie of each TimeBlock's share, then a table of every TimeBlock name (count, total, share). Long
+ * its axes, the pie of each TimeBlock's share, a table of every TimeBlock name (count, total, share), then the
+ * period's TimeBlocks that have a comment (when, time, name, comment). Long
  * tables continue on more pages.
  */
 internal object StatsPdf {
@@ -207,6 +208,43 @@ internal object StatsPdf {
                 c.drawLine(M, y + 6f, right, y + 6f, line)
                 y += 20f
             }
+
+            // ---- Comments: Every TimeBlock of the period with a comment, in order (as lived) ----
+            val commented = history.filter { h ->
+                val d = h.localDay
+                !h.note.isNullOrBlank() && !d.isBefore(start) && d.isBefore(end)
+            }.sortedBy { it.localStart }
+            if (commented.isNotEmpty()) {
+                fun nextPage() {
+                    doc.finishPage(page)
+                    pageNo++
+                    page = doc.startPage(PdfDocument.PageInfo.Builder(W, H, pageNo).create())
+                    c = page.canvas
+                    y = M + 20f
+                }
+                y += 26f
+                if (y > H - M - 60f) nextPage()
+                c.drawText("Comments", M, y, title.let { Paint(it).apply { textSize = 15f } })
+                y += 22f
+                val when_ = DateTimeFormatter.ofPattern("EEE dd/MM/yy · HH:mm", Locale.ENGLISH)
+                commented.forEach { h ->
+                    val lines = wrap(h.note ?: "", text, right - (M + 18f))
+                    if (y + 16f + lines.size * 14f > H - M) nextPage()
+                    fill.color = GoogleColors.byKey(h.colorKey)?.argb?.toInt() ?: DEFAULT_COLOR
+                    c.drawRect(M, y - 9f, M + 10f, y + 1f, fill)
+                    c.drawText(
+                        ellipsize("${h.localStart.format(when_)} · ${Fmt.duration(h.activeMs)} ${h.name}", bold, right - (M + 18f)),
+                        M + 18f, y, bold
+                    )
+                    y += 15f
+                    lines.forEach { l ->
+                        c.drawText(l, M + 18f, y, text)
+                        y += 14f
+                    }
+                    c.drawLine(M, y - 6f, right, y - 6f, line)
+                    y += 10f
+                }
+            }
             }
 
             // ---- Completed tasks / events ----
@@ -271,6 +309,24 @@ internal object StatsPdf {
         StatsPeriod.WEEKLY -> start.plusDays(i.toLong()).dayOfWeek.getDisplayName(TextStyle.SHORT, locale)
         StatsPeriod.MONTHLY -> if (i == 0 || (i + 1) % 5 == 0) "${i + 1}" else ""
         StatsPeriod.YEARLY -> Month.of(i + 1).getDisplayName(TextStyle.SHORT, locale)
+    }
+
+    /** Splits [s] into lines that fit [width] (words kept whole unless one alone is too wide). */
+    private fun wrap(s: String, p: Paint, width: Float): List<String> {
+        val out = mutableListOf<String>()
+        s.split('\n').forEach { para ->
+            var line = ""
+            para.split(' ').filter { it.isNotEmpty() }.forEach { w ->
+                val tryLine = if (line.isEmpty()) w else "$line $w"
+                if (p.measureText(tryLine) <= width) line = tryLine
+                else {
+                    if (line.isNotEmpty()) out += line
+                    line = if (p.measureText(w) <= width) w else ellipsize(w, p, width)
+                }
+            }
+            out += line
+        }
+        return out.ifEmpty { listOf("") }
     }
 
     private fun ellipsize(s: String, p: Paint, maxW: Float): String {

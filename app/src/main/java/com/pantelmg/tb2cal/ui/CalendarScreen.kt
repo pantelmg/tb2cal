@@ -221,6 +221,8 @@ fun CalendarScreen() {
         }
     }
     var toHide by remember { mutableStateOf<DayItem?>(null) }
+    // Tapping a TimeBlock in the day list: Its comment.
+    var commentFor by remember { mutableStateOf<DayItem?>(null) }
     // Repeating event: After the first prompt, all repeats or this day only.
     var hideScope by remember { mutableStateOf<DayItem?>(null) }
 
@@ -716,7 +718,9 @@ fun CalendarScreen() {
                         PlanRow(plan, item.planDay, item.done || over, item.color, planUi, onTouch = tapPulse)
                     } else {
                         EntryRow(item, day, today, settings, tf, crossed = over, onTouch = tapPulse,
-                            onDelete = { toDelete = item }, onHide = { toHide = item })
+                            onDelete = { toDelete = item }, onHide = { toHide = item },
+                            // A TimeBlock (not a TB Total row): Tap for its comment.
+                            onComment = if (item.isTimeBlock && !settings.tbTotal) ({ commentFor = item }) else null)
                     }
                 }
             }
@@ -788,6 +792,18 @@ fun CalendarScreen() {
         )
     }
 
+    commentFor?.let { item ->
+        val name = item.blockName
+        CommentDialog(
+            label = item.label,
+            current = item.note,
+            onSave = { note ->
+                if (name != null) Repo.setHistoryNote(name, item.recordStartMs, note)
+                commentFor = null
+            },
+            onDismiss = { commentFor = null }
+        )
+    }
     toDelete?.let { item ->
         // A TB Total entry deletes every TimeBlock of that name on that day.
         val parts = item.parts.ifEmpty { listOf(item) }
@@ -884,11 +900,17 @@ private fun PlanRow(item: PlanItem, day: Long?, done: Boolean, color: Int, ui: P
 private fun EntryRow(
     item: DayItem, day: LocalDate, today: LocalDate, settings: com.pantelmg.tb2cal.model.Settings,
     tf: java.text.DateFormat, crossed: Boolean, onTouch: () -> Unit, onDelete: () -> Unit, onHide: () -> Unit,
+    onComment: (() -> Unit)? = null,
 ) {
     Row(
         Modifier
             .fillMaxWidth()
-            .then(if (settings.allowReorder) Modifier.clickable { onTouch() } else Modifier)
+            .then(
+                if (settings.allowReorder || onComment != null) Modifier.clickable {
+                    onTouch()
+                    onComment?.invoke()
+                } else Modifier
+            )
             .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -908,6 +930,8 @@ private fun EntryRow(
                 else buildString {
                     append(if (item.allDay) "All day" else "${tf.format(Date(item.startMs))} – ${tf.format(Date(item.endMs))}")
                     append(if (item.isTimeBlock) " · TimeBlock" else " · Gmail")
+                    // Its comment, in full (wraps as needed).
+                    if (item.isTimeBlock && !item.note.isNullOrBlank()) append(" · ${item.note}")
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant

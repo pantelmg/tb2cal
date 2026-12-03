@@ -31,6 +31,10 @@ access; **Settings → Tutorial** (at the top) opens it any time.
   Settings. While the sound plays, other apps' music and videos pause, and they resume after it.
 - **Completion screen:** After a timer ends, it shows when you tap its notification, or first thing whenever you open
   the app (icon, widget, a calendar day… which then opens after it), until you tap DONE, which also stops the alert.
+- **Comments:** Tap a TimeBlock in the Calendar tab's day list (not a TB Total row) to add, change or remove a comment
+  (up to 300 characters), also on past days: It's a note, not the record. It shows in full after the TimeBlock's
+  details ("10:00 – 11:00 · TimeBlock · Chapter 3 done"). The completion screen has **Add a comment** too, and
+  Export PDF lists the period's commented TimeBlocks.
 - **Across midnight:** A TimeBlock that ran past midnight (whatever the split) asks on its completion screen which
   day to register it on: Its start day or its end day, each with its time on that day (pauses excluded); The one
   with more time is highlighted, but you must pick. Until then it's held back (not in the Calendar, Statistics,
@@ -136,7 +140,7 @@ Every completed TimeBlock is kept for good (nothing is dropped with age), so any
 - **TimeBlocks / Tasks/Events** (remembered): In Tasks/Events, the card shows how many are completed, with
   **Tasks / Events / Both** (remembered) in place of List/Graph/Pie, and the period's list below, completed ones crossed
   out.
-- **Export PDF:** Asks what to include: TimeBlocks (the graph, the pie and a table of every TimeBlock: count, total, share),
+- **Export PDF:** Asks what to include: TimeBlocks (the graph, the pie, a table of every TimeBlock: count, total, share, and the period's TimeBlock comments),
   Tasks and/or Events (the completed ones of the period). The file is named `TB2Cal Statistics` + the period: `TB2Cal Statistics 11 Nov 2026`,
   `TB2Cal Statistics 09 to 15 Nov 2026`, `TB2Cal Statistics 27 Oct to 02 Nov 2026`, `TB2Cal Statistics Oct 2026` or
   `TB2Cal Statistics 2026`.
