@@ -926,7 +926,12 @@ private fun EntryRow(
                 color = if (crossed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
             )
             Text(
-                if (settings.tbTotal && item.isTimeBlock) "TimeBlock Total"
+                // TB Total: All its TimeBlocks' comments, in order ("TimeBlock Total · Chapter 3; Exercises").
+                if (settings.tbTotal && item.isTimeBlock) buildString {
+                    append("TimeBlock Total")
+                    val notes = item.parts.ifEmpty { listOf(item) }.mapNotNull { it.note?.takeIf { n -> n.isNotBlank() } }
+                    if (notes.isNotEmpty()) append(" · ${notes.joinToString("; ")}")
+                }
                 else buildString {
                     append(if (item.allDay) "All day" else "${tf.format(Date(item.startMs))} – ${tf.format(Date(item.endMs))}")
                     append(if (item.isTimeBlock) " · TimeBlock" else " · Gmail")

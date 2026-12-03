@@ -31,9 +31,11 @@ access; **Settings → Tutorial** (at the top) opens it any time.
   Settings. While the sound plays, other apps' music and videos pause, and they resume after it.
 - **Completion screen:** After a timer ends, it shows when you tap its notification, or first thing whenever you open
   the app (icon, widget, a calendar day… which then opens after it), until you tap DONE, which also stops the alert.
-- **Comments:** Tap a TimeBlock in the Calendar tab's day list (not a TB Total row) to add, change or remove a comment
+- **Comments:** Tap a TimeBlock in the Calendar tab's day list to add, change or remove a comment
   (up to 300 characters), also on past days: It's a note, not the record. It shows in full after the TimeBlock's
-  details ("10:00 – 11:00 · TimeBlock · Chapter 3 done"). The completion screen has **Add a comment** too, and
+  details ("10:00 – 11:00 · TimeBlock · Chapter 3 done"). With TB Total on, a merged row shows all its TimeBlocks'
+  comments in order ("TimeBlock Total · Chapter 3; Exercises"), and they're edited with TB Total off. The completion
+  screen has **Add a comment** too, and
   Export PDF lists the period's commented TimeBlocks.
 - **Across midnight:** A TimeBlock that ran past midnight (whatever the split) asks on its completion screen which
   day to register it on: Its start day or its end day, each with its time on that day (pauses excluded); The one
